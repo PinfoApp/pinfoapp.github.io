@@ -42,10 +42,11 @@ actually live:
    image, or the magic-invite buttons — the crawler only sees the generic
    placeholder card. This is a real, known limitation of static hosting, not
    a bug to chase further here.
-2. **Cloudflare Pages (code-ready, not deployed).** `functions/event/[id].js`
-   server-renders the real `og:`/`twitter:` tags and returns HTTP 200 for
-   `/event/<uuid>`, which is what actually makes link previews work in
-   WhatsApp/iMessage/Slack. This requires the account owner to (a) create a
+2. **Cloudflare Pages (code-ready, not deployed).** `functions/event/[id].js`,
+   `functions/e/[code].js` and `functions/i/[token].js` server-render the
+   `og:`/`twitter:` tags and return HTTP 200 for `/event/<uuid>`, `/e/<code>`
+   and `/i/<token>`, which is what actually makes link previews work in
+   WhatsApp/iMessage/Slack (see "Link previews" below). This requires the account owner to (a) create a
    Cloudflare Pages project connected to this GitHub repo, and (b) move
    `pinfoapp.com`'s nameservers to Cloudflare and add it as the project's
    custom domain. Neither step can be done from a coding session — both need
@@ -64,6 +65,38 @@ whichever one is live at the time won't have the fix. Once the Cloudflare
 cutover happens, `404.html`'s only remaining job is the true 404 case
 (non-event unmatched paths), and it could reasonably be trimmed back down
 at that point.
+
+## Link previews
+
+On Cloudflare Pages the three functions above (shared code in
+`functions/_lib/eventPage.js`) answer `/event/<uuid>`, `/e/<code>` and
+`/i/<token>` with HTTP 200 and rewrite only the `<title>` and the `og:` /
+`twitter:` tags of the page that serves the path. The page's scripts and
+markup are not touched, so nothing changes in a browser.
+
+- **Public event:** its cover picture (the Pinfo icon when it has none) as
+  `og:image`, its title, and a line such as `Sat 12 Dec, 19:00 at <venue>, <area>`.
+  The time is shown only inside the Central European time zone, where the
+  venue's local time is known from its position; elsewhere only the day is
+  shown (and left out near midnight, where it could be wrong). A UTC time is
+  never shown.
+- **Private event, bad or expired link, deleted or cancelled event, database
+  unreachable:** the same generic card, `You're invited on Pinfo` / `Open the
+  invite to see the details.`, with the Pinfo icon (512 x 512, `twitter:card`
+  `summary`) and no event details. A private event and a link that does not
+  exist look the same. Private is decided by the server: `event_link_status`
+  for `/event/` and `/e/`, `is_private` from `get_invite_preview` for `/i/`;
+  a missing flag counts as private. Only the publishable key is used.
+- **Pre-made pages:** a file that exists at the requested path (today only
+  `e/srbqd2rd/`) is served as it is, with its own card.
+- Resolved cards are cached for 5 minutes, the generic card for 1 minute.
+  WhatsApp keeps its own cache: test with a link that was never shared.
+
+To check a link without sharing it:
+
+```
+curl -s -A 'WhatsApp/2.24.1.80 A' -D - https://<project>.pages.dev/i/<token> | grep -iE '^HTTP|og:|twitter:|<title>'
+```
 
 ## Magic invite links
 
