@@ -16,9 +16,10 @@
 // own file at the requested path (the /e/srbqd2rd example) is served as it is.
 //
 // What the card shows:
-//   - a PUBLIC event: its cover picture (the Pinfo icon when it has none),
-//     its title, and a short line with the day (and the time, only when the
-//     venue's time zone is known), the venue and the area.
+//   - a PUBLIC event: its title, and a short line with the day (and the
+//     time, only when the venue's time zone is known), the venue and the area.
+//   - the picture is always the small Pinfo icon, never the event's own cover:
+//     the card stays small in a chat, and no large cover file has to load.
 //   - anything else (a private event, a bad or expired link, a deleted or
 //     cancelled event, Supabase unreachable): the same generic Pinfo card,
 //     with the Pinfo icon and no event details at all. A private event and
@@ -58,8 +59,7 @@ export async function fetchEventById(env, id) {
     url +
     "/rest/v1/events?id=eq." +
     encodeURIComponent(id) +
-    "&select=title,image_url,cover_url_app,cover_url_original,date_start," +
-    "locations(title,latitude,longitude)&limit=1";
+    "&select=title,date_start,locations(title,latitude,longitude)&limit=1";
   try {
     const res = await fetch(reqUrl, {
       headers: { apikey: key, Authorization: "Bearer " + key },
@@ -180,22 +180,11 @@ export function genericCard() {
   };
 }
 
-function httpsUrl(u) {
-  if (typeof u !== "string") return null;
-  try {
-    const parsed = new URL(u.trim());
-    return parsed.protocol === "https:" ? parsed.toString() : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-// ev: { title, cover, date_start, latitude, longitude, venue, area }
+// ev: { title, date_start, latitude, longitude, venue, area }
 export function publicCard(ev) {
   const title = clip(ev && ev.title, 100);
   if (!title) return genericCard();
 
-  const cover = httpsUrl(ev.cover);
   const when = describeWhen(ev.date_start, ev.latitude, ev.longitude);
   const place = [clip(ev.venue, 60), clip(ev.area, 60)].filter(Boolean).join(", ");
   const line = when && place ? when + " at " + place : when || place;
@@ -204,10 +193,10 @@ export function publicCard(ev) {
     generic: false,
     title,
     description: line ? clip(line, 180) + ". On Pinfo." : "See the details on Pinfo.",
-    image: cover || ICON_URL,
-    imageWidth: cover ? null : ICON_SIZE,
-    imageHeight: cover ? null : ICON_SIZE,
-    twitterCard: cover ? "summary_large_image" : "summary",
+    image: ICON_URL,
+    imageWidth: ICON_SIZE,
+    imageHeight: ICON_SIZE,
+    twitterCard: "summary",
     pageTitle: title + " - Pinfo",
   };
 }
@@ -216,7 +205,6 @@ function cardFromRow(row) {
   const loc = (row && row.locations) || {};
   return publicCard({
     title: row.title,
-    cover: row.cover_url_app || row.image_url || row.cover_url_original,
     date_start: row.date_start,
     latitude: loc.latitude,
     longitude: loc.longitude,
@@ -255,7 +243,6 @@ export async function cardForInvite(env, token) {
   const loc = (row && row.locations) || {};
   return publicCard({
     title: p.title,
-    cover: p.cover_url || p.image_url || (row && (row.cover_url_app || row.image_url || row.cover_url_original)),
     date_start: p.date_start || (row && row.date_start),
     latitude: loc.latitude,
     longitude: loc.longitude,

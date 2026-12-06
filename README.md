@@ -74,8 +74,9 @@ On Cloudflare Pages the three functions above (shared code in
 `twitter:` tags of the page that serves the path. The page's scripts and
 markup are not touched, so nothing changes in a browser.
 
-- **Public event:** its cover picture (the Pinfo icon when it has none) as
-  `og:image`, its title, and a line such as `Sat 12 Dec, 19:00 at <venue>, <area>`.
+- **Public event:** its title and a line such as `Sat 12 Dec, 19:00 at <venue>, <area>`.
+  The picture is always the small Pinfo icon (512 x 512, `twitter:card`
+  `summary`), never the event's own cover, so the card stays small in a chat.
   The time is shown only inside the Central European time zone, where the
   venue's local time is known from its position; elsewhere only the day is
   shown (and left out near midnight, where it could be wrong). A UTC time is
