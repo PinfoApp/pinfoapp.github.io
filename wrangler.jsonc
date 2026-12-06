@@ -1,9 +1,10 @@
 {
-  // Cloudflare Workers project "pinfoapp-github-io": the whole site as static
-  // assets, plus link previews for /event/<id>, /e/<code> and /i/<token>.
+  // Cloudflare Worker "pinfo", connected to this repository: the whole site as
+  // static assets, plus link previews for /event/<id>, /e/<code> and /i/<token>.
+  // The name must be the name of the Worker the repository is connected to.
   // The functions/ folder is the same code for a Pages project; a Workers
   // build cannot use it, so worker/index.js calls it instead.
-  "name": "pinfoapp-github-io",
+  "name": "pinfo",
   "main": "worker/index.js",
   "compatibility_date": "2025-11-01",
   "assets": {
