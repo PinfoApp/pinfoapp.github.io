@@ -4,6 +4,8 @@ worker
 wrangler.jsonc
 .assetsignore
 node_modules
+# The repository's own history is in the build folder, not part of the site.
+.git
 
 # 46 MB and over Cloudflare's 25 MB limit per file. No page uses it.
 /assets/cta-2.svg
