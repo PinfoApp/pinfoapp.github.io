@@ -7,6 +7,9 @@
   "name": "pinfo",
   "main": "worker/index.js",
   "compatibility_date": "2025-11-01",
+  // The address <name>.<account>.workers.dev stays on, so the site can be
+  // checked there before a domain points at it.
+  "workers_dev": true,
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
