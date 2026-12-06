@@ -161,6 +161,95 @@ export function describeWhen(iso, latitude, longitude) {
   return h < 8 || h >= 16 ? "" : dayOf(t);
 }
 
+// ---- Smaller copies of covers -----------------------------------------------
+// WhatsApp often leaves out pictures over about 300 KB, so the preview uses
+// the smaller copy Pinfo already stores when there is one:
+//   - a host's own cover in Pinfo's storage, <id>.jpg, has a 640 px copy
+//     <id>_s.jpg beside it (covers from before app 2.0.95 have none: the
+//     copy is checked with a short HEAD request and the original is used when
+//     it is missing). A ?v= query stays on the copy's address.
+//   - a picture from Pinfo's cover library (on CloudFront) has a 640 px
+//     thumb_url in get_cover_assets, matched by its image_url.
+//   - covers from other sites (RA, Eventbrite, Luma, DICE) stay as they are.
+// Answers are remembered for ten minutes in this instance.
+const COPY_TTL = 600000;
+const COPY_WAIT = 1500;
+const copyAnswers = new Map();
+let libraryAnswer = { at: 0, rows: [] };
+
+function remembered(key, ttl) {
+  const hit = copyAnswers.get(key);
+  return hit && Date.now() - hit.at < ttl ? hit : null;
+}
+
+async function jpegExists(url) {
+  // Whether a copy exists does not depend on the ?v= cache-buster after it.
+  const key = url.split("?")[0];
+  const hit = remembered(key, COPY_TTL);
+  if (hit) return hit.value;
+  let ok = false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), COPY_WAIT);
+  try {
+    const res = await fetch(url, { method: "HEAD", signal: controller.signal });
+    ok = res.status === 200 && /^image\/jpeg/i.test(res.headers.get("content-type") || "");
+  } catch (e) {
+    ok = false;
+  } finally {
+    clearTimeout(timer);
+  }
+  copyAnswers.set(key, { at: Date.now(), value: ok });
+  return ok;
+}
+
+function storageCopyUrl(env, cover) {
+  const base = supabaseConfig(env).url + "/storage/v1/object/public/events/";
+  if (cover.indexOf(base) !== 0) return null;
+  try {
+    const u = new URL(cover);
+    if (!/\.jpg$/i.test(u.pathname) || /_s\.jpg$/i.test(u.pathname)) return null;
+    u.pathname = u.pathname.replace(/\.jpg$/i, "_s.jpg");
+    return u.toString();
+  } catch (e) {
+    return null;
+  }
+}
+
+async function libraryRows(env) {
+  const age = Date.now() - libraryAnswer.at;
+  if (libraryAnswer.at && age < (libraryAnswer.rows.length ? COPY_TTL : 30000)) return libraryAnswer.rows;
+  const rows = await supabaseRpc(env, "get_cover_assets", { p_category: null });
+  libraryAnswer = { at: Date.now(), rows: Array.isArray(rows) ? rows : [] };
+  return libraryAnswer.rows;
+}
+
+async function libraryThumb(env, cover) {
+  let host = "";
+  try {
+    host = new URL(cover).hostname;
+  } catch (e) {
+    return null;
+  }
+  if (!/\.cloudfront\.net$/i.test(host)) return null;
+  const rows = await libraryRows(env);
+  const row = rows.find((r) => r && r.image_url === cover);
+  return row ? httpsUrl(row.thumb_url) : null;
+}
+
+export async function smallerCover(env, cover) {
+  const url = httpsUrl(cover);
+  if (!url) return cover;
+  try {
+    const copy = storageCopyUrl(env, url);
+    if (copy) return (await jpegExists(copy)) ? copy : url;
+    const thumb = await libraryThumb(env, url);
+    if (thumb) return thumb;
+  } catch (e) {
+    /* any trouble: the original picture */
+  }
+  return url;
+}
+
 // ---- The cards -------------------------------------------------------------
 function clip(text, max) {
   const s = String(text || "").replace(/\s+/g, " ").trim();
@@ -212,11 +301,11 @@ export function publicCard(ev) {
   };
 }
 
-function cardFromRow(row) {
+async function cardFromRow(env, row) {
   const loc = (row && row.locations) || {};
   return publicCard({
     title: row.title,
-    cover: row.cover_url_app || row.image_url || row.cover_url_original,
+    cover: await smallerCover(env, row.cover_url_app || row.image_url || row.cover_url_original),
     date_start: row.date_start,
     latitude: loc.latitude,
     longitude: loc.longitude,
@@ -234,7 +323,7 @@ export async function cardForEventId(env, id) {
     fetchEventById(env, id),
   ]);
   if (status !== "ok" || !row) return genericCard();
-  return cardFromRow(row);
+  return cardFromRow(env, row);
 }
 
 export async function cardForCode(env, code) {
@@ -255,7 +344,10 @@ export async function cardForInvite(env, token) {
   const loc = (row && row.locations) || {};
   return publicCard({
     title: p.title,
-    cover: p.cover_url || p.image_url || (row && (row.cover_url_app || row.image_url || row.cover_url_original)),
+    cover: await smallerCover(
+      env,
+      p.cover_url || p.image_url || (row && (row.cover_url_app || row.image_url || row.cover_url_original))
+    ),
     date_start: p.date_start || (row && row.date_start),
     latitude: loc.latitude,
     longitude: loc.longitude,
