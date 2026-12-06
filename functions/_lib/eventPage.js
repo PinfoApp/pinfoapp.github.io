@@ -403,3 +403,27 @@ export async function handleEventRequest(context, resolve, hasOwnPages) {
   if (request.method === "GET") waitUntil(cache.put(cacheKey, response.clone()));
   return response;
 }
+
+// ---- One entry for every host --------------------------------------------------
+// The same handlers run as Cloudflare Pages Functions (functions/*) and as one
+// Worker with static assets (worker/index.js): both call this with the kind of
+// link and the part of the path after /event/, /e/ or /i/.
+const CODE_RE = /^[23456789abcdefghjkmnpqrstuvwxyz]{8}$/;
+const NEW_TOKEN_RE = /^[23456789abcdefghjkmnpqrstuvwxyz]{10}$/;
+const LEGACY_TOKEN_RE = /^[A-Za-z0-9_-]{24}$/;
+
+export function handleEventPath(context, kind, param) {
+  const { env } = context;
+  if (kind === "event") {
+    return handleEventRequest(context, () => cardForEventId(env, param), false);
+  }
+  if (kind === "code") {
+    return handleEventRequest(
+      context,
+      () => (CODE_RE.test(param) ? cardForCode(env, param) : genericCard()),
+      true
+    );
+  }
+  const valid = NEW_TOKEN_RE.test(param) || LEGACY_TOKEN_RE.test(param);
+  return handleEventRequest(context, () => (valid ? cardForInvite(env, param) : genericCard()), false);
+}

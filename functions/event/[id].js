@@ -2,8 +2,8 @@
 // invite links). See functions/_lib/eventPage.js for what the preview shows
 // and the security notes that apply to this whole family of routes.
 
-import { cardForEventId, handleEventRequest } from "../_lib/eventPage.js";
+import { handleEventPath } from "../_lib/eventPage.js";
 
 export async function onRequest(context) {
-  return handleEventRequest(context, () => cardForEventId(context.env, context.params.id), false);
+  return handleEventPath(context, "event", context.params.id);
 }

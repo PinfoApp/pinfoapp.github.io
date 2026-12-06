@@ -1,0 +1,22 @@
+{
+  // Cloudflare Worker "pinfo", connected to this repository: the whole site as
+  // static assets, plus link previews for /event/<id>, /e/<code> and /i/<token>.
+  // The name must be the name of the Worker the repository is connected to.
+  // The functions/ folder is the same code for a Pages project; a Workers
+  // build cannot use it, so worker/index.js calls it instead.
+  "name": "pinfo",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-11-01",
+  // The address <name>.<account>.workers.dev stays on, so the site can be
+  // checked there before a domain points at it.
+  "workers_dev": true,
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/event/*", "/e/*", "/i/*"]
+  },
+  // Branch builds run "wrangler preview", which needs this block (it may be empty).
+  "previews": {}
+}
