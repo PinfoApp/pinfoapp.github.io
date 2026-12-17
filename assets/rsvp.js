@@ -971,10 +971,13 @@
       errorLine.show(text);
     }
 
+    // True when this call is what made the field appear.
     function revealName() {
+      var appeared = !nameVisible && !!nameField;
       nameVisible = true;
       if (nameField) nameField.classList.remove("hidden");
       if (nameInput) nameInput.focus();
+      return appeared;
     }
 
     function setDisabled(disabled) {
@@ -1144,8 +1147,10 @@
         renderPhoneStep(token, preview, function (e164) { continueAfterVerification(token, preview, e164); });
         break;
       case "name_required":
-        if (extra.revealName) extra.revealName();
-        if (extra.showError) extra.showError(S.nameRequired);
+        // The field has just appeared: no red line yet. It shows when an
+        // answer is tapped with the field still empty.
+        var nameAppeared = extra.revealName ? extra.revealName() : false;
+        if (!nameAppeared && extra.showError) extra.showError(S.nameRequired);
         break;
       case "name_not_allowed":
         if (extra.revealName) extra.revealName();
@@ -1771,10 +1776,13 @@
       errorLine.show(text);
     }
 
+    // True when this call is what made the field appear.
     function revealName() {
+      var appeared = !nameVisible;
       nameVisible = true;
       nameField.classList.remove("hidden");
       nameInput.focus();
+      return appeared;
     }
 
     var controls = null;
@@ -1859,7 +1867,8 @@
         setGenericHeader(S.privateTitle, "");
         return renderSimpleMessage(S.past);
       case "name_required":
-        ctx.revealName();
+        // The field has just appeared: no red line yet (see handleRsvpResult).
+        if (ctx.revealName()) return;
         return ctx.showError(S.nameRequired);
       case "name_not_allowed":
         ctx.revealName();
